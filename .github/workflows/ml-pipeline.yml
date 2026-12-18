@@ -1,0 +1,56 @@
+name: ML pipeline
+
+# When to run: every push to main, and every pull request that targets main.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # Job 1: run the whole test suite.
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Get the dataset and check it matches the DVC version
+        run: python -m src.get_data
+
+      - name: Run tests
+        run: pytest tests/ -v
+
+  # Job 2: train the model. Only starts if the test job passed.
+  train:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Get the dataset and check it matches the DVC version
+        run: python -m src.get_data
+
+      # train.py exits with code 1 if the model misses the thresholds in
+      # configs/config.yaml, which makes this step (and the pipeline) fail.
+      - name: Train and check minimum performance
+        run: python -m src.train
