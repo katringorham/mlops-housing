@@ -1,0 +1,33 @@
+# All settings for the project live here, so no script has hard-coded values.
+
+data:
+  path: data/housing.csv
+  # Public copy of the same file, used when the DVC remote isn't reachable
+  # (for example on GitHub Actions or a grader's computer).
+  source_url: https://raw.githubusercontent.com/ageron/handson-ml2/master/datasets/housing/housing.csv
+  dvc_file: data/housing.csv.dvc
+  target: median_house_value
+  test_size: 0.2
+  random_state: 42
+
+model:
+  # One of: linear_regression, random_forest, gradient_boosting
+  type: random_forest
+  params:
+    n_estimators: 100
+    max_depth: 12
+    random_state: 42
+
+# The training script fails (exit code 1) if the model misses these.
+thresholds:
+  min_r2: 0.70
+  max_rmse: 65000
+
+mlflow:
+  tracking_uri: sqlite:///mlflow.db
+  experiment_name: housing-price-prediction
+
+monitoring:
+  reports_dir: reports
+  # Fail (exit code 1) if more than this share of features drift.
+  drift_share_threshold: 0.30
