@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# MLOps outputs
+mlruns/
+mlartifacts/
+mlflow.db
+models/
+reports/*.html
+reports/*.json
