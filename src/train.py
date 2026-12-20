@@ -2,6 +2,10 @@
 Train a house-price model using the settings in configs/config.yaml,
 log everything to MLflow, and fail if the model misses the minimum scores.
 
+The model is scored with cross-validation on the TRAINING rows only. The test rows
+are never used here: they are kept for one final check of the selected model
+(see src/compare_experiments.py).
+
 Run:  python -m src.train
 """
 
@@ -16,7 +20,7 @@ from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
 from sklearn.linear_model import LinearRegression
 from sklearn.pipeline import Pipeline
 
-from src.evaluate import check_thresholds, compute_metrics
+from src.evaluate import check_thresholds, cross_validate_model
 from src.preprocess import build_preprocessor, load_config, load_data, split_train_test
 
 MODELS = {
@@ -50,11 +54,13 @@ def get_data_version(dvc_file, data_path):
 
 
 def train(config, run_name=None):
-    """Train one model, log it to MLflow, and return its metrics."""
+    """Train one model, log it to MLflow, and return its cross-validation metrics."""
     data_cfg, model_cfg = config["data"], config["model"]
+    folds = config["validation"]["cv_folds"]
 
     df = load_data(data_cfg["path"], data_cfg.get("source_url"))
-    X_train, X_test, y_train, y_test = split_train_test(
+    # The test rows (_) are set aside and not used in this function at all.
+    X_train, _, y_train, _ = split_train_test(
         df, test_size=data_cfg["test_size"], random_state=data_cfg["random_state"]
     )
     dvc_md5, file_md5 = get_data_version(data_cfg["dvc_file"], data_cfg["path"])
@@ -68,6 +74,7 @@ def train(config, run_name=None):
         mlflow.log_params(model_cfg.get("params") or {})
         mlflow.log_param("test_size", data_cfg["test_size"])
         mlflow.log_param("split_random_state", data_cfg["random_state"])
+        mlflow.log_param("cv_folds", folds)
 
         # 2. Which data was used
         mlflow.log_param("data_version", dvc_md5)
@@ -75,19 +82,24 @@ def train(config, run_name=None):
         mlflow.set_tag("data_matches_dvc", str(dvc_md5 == file_md5))
         mlflow.log_param("n_train_rows", len(X_train))
 
-        # 3. Train and score on the test rows the model never saw
+        # 3. Score with cross-validation on the training rows: split them into
+        #    5 parts, train on 4 and score on the 5th, five times, then average.
         model = build_model(model_cfg["type"], model_cfg.get("params"))
-        model.fit(X_train, y_train)
-        metrics = compute_metrics(y_test, model.predict(X_test))
-        mlflow.log_metrics(metrics)
+        metrics = cross_validate_model(
+            model, X_train, y_train, folds=folds, random_state=data_cfg["random_state"]
+        )
+        mlflow.log_metrics({f"cv_{name}": value for name, value in metrics.items()})
 
-        # 4. Save the fitted model (preprocessing included) as an MLflow artifact
+        # 4. Fit the final model on all the training rows
+        model.fit(X_train, y_train)
+
+        # 5. Save the fitted model (preprocessing included) as an MLflow artifact
         # (cloudpickle = the classic format; newer MLflow defaults to a stricter
         # format that refuses tree models unless you list them as trusted.)
         mlflow.sklearn.log_model(
             model,
             name="model",
-            input_example=X_test.head(3),
+            input_example=X_train.head(3),
             serialization_format="cloudpickle",
         )
 
@@ -103,7 +115,8 @@ def main():
     metrics = train(config)
 
     print(f"Model: {config['model']['type']}")
-    print(f"  RMSE: ${metrics['rmse']:,.0f}")
+    print(f"Cross-validation on the training rows ({config['validation']['cv_folds']} folds):")
+    print(f"  RMSE: ${metrics['rmse']:,.0f} (+/- ${metrics['rmse_std']:,.0f} across folds)")
     print(f"  MAE:  ${metrics['mae']:,.0f}")
     print(f"  R2:   {metrics['r2']:.3f}")
 

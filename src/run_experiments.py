@@ -25,11 +25,11 @@ def main():
         metrics = train(config, run_name=experiment["name"])
         passed = not check_thresholds(metrics, config["thresholds"])
         print(
-            f"  RMSE ${metrics['rmse']:,.0f} | MAE ${metrics['mae']:,.0f} | "
+            f"  Cross-validation: RMSE ${metrics['rmse']:,.0f} | MAE ${metrics['mae']:,.0f} | "
             f"R2 {metrics['r2']:.3f} | {'passes' if passed else 'FAILS'} thresholds"
         )
 
-    print("\nDone. Compare them with:  python -m src.compare_experiments")
+    print("\nDone. Select the best run and test it with:  python -m src.compare_experiments")
 
 
 if __name__ == "__main__":

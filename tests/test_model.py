@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from src.evaluate import check_thresholds, compute_metrics
+from src.evaluate import check_thresholds, compute_metrics, cross_validate_model
 from src.preprocess import load_config, load_data, split_train_test
 from src.train import build_model
 
@@ -45,6 +45,18 @@ def test_model_beats_guessing_the_average(fitted_forest, small_split):
     model_rmse = compute_metrics(y_test, fitted_forest.predict(X_test))["rmse"]
     guess_rmse = compute_metrics(y_test, np.full(len(y_test), y_train.mean()))["rmse"]
     assert model_rmse < guess_rmse * 0.6
+
+
+def test_cross_validation_uses_only_the_rows_given(small_split):
+    X_train, _, y_train, _ = small_split
+    model = build_model("linear_regression")
+    metrics = cross_validate_model(model, X_train, y_train, folds=3, random_state=0)
+    assert set(metrics) == {"rmse", "mae", "r2", "rmse_std"}
+    assert metrics["rmse"] > 0 and metrics["rmse_std"] >= 0
+    assert 0 < metrics["r2"] < 1
+    # Cross-validation fits copies of the model, so the original stays unfitted:
+    # nothing about the held-out rows can leak into it this way.
+    assert not hasattr(model.named_steps["model"], "coef_")
 
 
 def test_unknown_model_type_raises_error():

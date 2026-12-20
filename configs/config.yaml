@@ -2,13 +2,19 @@
 
 data:
   path: data/housing.csv
-  # Public copy of the same file, used when the DVC remote isn't reachable
-  # (for example on GitHub Actions or a grader's computer).
+  # Public copy of the same file: a backup if 'dvc pull' isn't possible
+  # (python -m src.get_data downloads it and checks it against the DVC hash).
   source_url: https://raw.githubusercontent.com/ageron/handson-ml2/master/datasets/housing/housing.csv
   dvc_file: data/housing.csv.dvc
   target: median_house_value
+  # 20% of rows are held back as the test set. They are used ONCE, to score the
+  # model selected by cross-validation (python -m src.compare_experiments).
   test_size: 0.2
   random_state: 42
+
+# Experiments are scored and compared with k-fold cross-validation on the training rows.
+validation:
+  cv_folds: 5
 
 model:
   # One of: linear_regression, random_forest, gradient_boosting
@@ -18,7 +24,8 @@ model:
     max_depth: 12
     random_state: 42
 
-# The training script fails (exit code 1) if the model misses these.
+# Minimum performance. train.py checks the cross-validation scores and
+# compare_experiments.py checks the final test scores; both exit with code 1 on a miss.
 thresholds:
   min_r2: 0.70
   max_rmse: 65000
