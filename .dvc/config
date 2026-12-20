@@ -1,4 +1,4 @@
 [core]
-    remote = localremote
-['remote "localremote"']
-    url = /workspaces/dvc-storage
+    remote = repostorage
+['remote "repostorage"']
+    url = ../dvc-storage

@@ -24,8 +24,8 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Get the dataset and check it matches the DVC version
-        run: python -m src.get_data
+      - name: Get the dataset with DVC
+        run: dvc pull
 
       - name: Run tests
         run: pytest tests/ -v
@@ -47,10 +47,11 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Get the dataset and check it matches the DVC version
-        run: python -m src.get_data
+      - name: Get the dataset with DVC
+        run: dvc pull
 
-      # train.py exits with code 1 if the model misses the thresholds in
-      # configs/config.yaml, which makes this step (and the pipeline) fail.
+      # train.py scores the model with cross-validation on the training rows and
+      # exits with code 1 if it misses the thresholds in configs/config.yaml,
+      # which makes this step (and the pipeline) fail.
       - name: Train and check minimum performance
         run: python -m src.train
